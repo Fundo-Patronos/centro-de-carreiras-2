@@ -5,6 +5,7 @@ Provides email sending functionality using Resend.
 """
 
 import logging
+from html import escape as html_escape
 from typing import Literal, Optional
 from .config import settings
 
@@ -170,22 +171,118 @@ class EmailService:
         student_email: str,
         mentor_name: str,
         mentor_company: str,
-        message: str,
     ) -> dict:
         """
-        Send session request confirmation to student.
+        Send the mentorship preparation email to the student after a request.
 
         Args:
             student_name: Student's display name
             student_email: Student's email address
             mentor_name: Mentor's display name
             mentor_company: Mentor's company
-            message: The message that was sent
 
         Returns:
             dict with 'success' and 'id' or 'error'
         """
-        subject = f"Centro de Carreiras - Solicitação enviada para {mentor_name}"
+        subject = f"Prepare-se para sua mentoria com {mentor_name}"
+
+        safe_student = html_escape(student_name or "")
+        safe_mentor = html_escape(mentor_name or "")
+        safe_company = html_escape(mentor_company or "")
+        app_url = html_escape((settings.FRONTEND_URL or "").rstrip("/"), quote=True)
+
+        company_html = (
+            f'<p style="color: #4a4a4a; margin: 0;">{safe_company}</p>'
+            if safe_company
+            else ""
+        )
+
+        # (title, text, optional example) for the "Antes da mentoria" steps
+        steps = [
+            (
+                "Conheça o mentor",
+                "Leia a bio dele no Centro de Carreiras e veja o LinkedIn. Não espere que ele conte tudo: chegue já sabendo a formação, as empresas por onde passou e o que faz hoje.",
+                None,
+            ),
+            (
+                "Entenda onde ele trabalha",
+                "Pesquise rapidamente a empresa e a área de atuação dele. Isso ajuda a fazer perguntas melhores sobre o dia a dia.",
+                None,
+            ),
+            (
+                "Anote suas dúvidas",
+                "Registre o que despertou sua curiosidade, sempre pensando no que se aproxima da sua realidade.",
+                "O que você fez na faculdade, na época de procurar estágio, que te diferenciou de outros candidatos?",
+            ),
+            (
+                "Conecte a trajetória dele com a sua",
+                "Procure pontos em comum entre o caminho dele e o que você quer seguir.",
+                "Quando você soube que queria trabalhar nessa área?",
+            ),
+            (
+                "Defina seu objetivo",
+                "Escolha temas para conversar e deixe algumas perguntas prontas.",
+                None,
+            ),
+        ]
+
+        steps_html = ""
+        for index, (title, text, example) in enumerate(steps, start=1):
+            example_html = (
+                f'<p style="color: #6a6a6a; font-size: 14px; font-style: italic; line-height: 1.6; margin: 8px 0 0 0; padding-left: 12px; border-left: 3px solid #9B5DE5;">Exemplo: “{example}”</p>'
+                if example
+                else ""
+            )
+            steps_html += f"""
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background: #f8f8f8; border-radius: 12px; margin: 0 0 12px 0;">
+                    <tr>
+                        <td width="64" valign="top" style="padding: 16px 0 16px 16px; width: 48px;">
+                            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                                <tr>
+                                    <td width="36" height="36" align="center" valign="middle" bgcolor="#FF6B35" style="width: 36px; height: 36px; background: linear-gradient(135deg, #FF6B35 0%, #9B5DE5 100%); border-radius: 18px; color: #ffffff; font-weight: 700; font-size: 16px; line-height: 36px; text-align: center;">{index}</td>
+                                </tr>
+                            </table>
+                        </td>
+                        <td valign="top" style="padding: 16px 16px 16px 12px;">
+                            <p style="color: #1a1a1a; font-weight: 700; font-size: 16px; margin: 0 0 6px 0;">{title}</p>
+                            <p style="color: #4a4a4a; font-size: 15px; line-height: 1.6; margin: 0;">{text}</p>
+                            {example_html}
+                        </td>
+                    </tr>
+                </table>"""
+
+        topics = [
+            "Separe um tempo para você se apresentar (conte seu curso, ano, interesses e o que você espera da conversa) e para o mentor se apresentar também",
+            "Trajetória do mentor e momentos decisivos da carreira",
+            "Dia a dia e desafios da área",
+            "Início de carreira, estágio e o que o mercado valoriza",
+            "Currículo e LinkedIn",
+            "Conversem sobre próximos passos, escutando e anotando as recomendações do mentor",
+        ]
+        topics_html = "".join(
+            f"""
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 10px 0;">
+                    <tr>
+                        <td width="24" valign="top" style="width: 24px; padding: 7px 0 0 4px;">
+                            <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="10" height="10" bgcolor="#FF6B35" style="width: 10px; height: 10px; background: linear-gradient(135deg, #FF6B35 0%, #9B5DE5 100%); border-radius: 5px; font-size: 1px; line-height: 1px;">&nbsp;</td></tr></table>
+                        </td>
+                        <td valign="top" style="color: #4a4a4a; font-size: 15px; line-height: 1.6;">{topic}</td>
+                    </tr>
+                </table>"""
+            for topic in topics
+        )
+
+        questions = [
+            "O que você faria diferente se começasse de novo?",
+            "Quais são os maiores desafios da sua função?",
+            "Quais hard skills e soft skills mais fazem diferença?",
+            "O que você fez na graduação que mais ajudou na sua carreira?",
+        ]
+        questions_html = "".join(
+            f"""
+                    <p style="color: #1a1a1a; font-size: 15px; line-height: 1.6; margin: 0 0 10px 0; padding: 12px 14px; background: #ffffff; border-radius: 8px; border-left: 4px solid #FF6B35;">{question}</p>"""
+            for question in questions
+        )
 
         html = f"""
 <!DOCTYPE html>
@@ -202,28 +299,53 @@ class EmailService:
         </div>
 
         <div style="background: white; padding: 32px; border-radius: 0 0 16px 16px; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
-            <h2 style="color: #1a1a1a; margin: 0 0 20px 0; font-size: 20px;">Olá, {student_name}!</h2>
+            <h2 style="color: #1a1a1a; margin: 0 0 20px 0; font-size: 20px;">Olá, {safe_student}! Tudo bem?</h2>
 
             <p style="color: #4a4a4a; line-height: 1.6; margin: 0 0 20px 0;">
-                Sua solicitação de mentoria foi enviada com sucesso! O mentor receberá seu email e entrará em contato em breve.
+                Sua mentoria com <strong>{safe_mentor}</strong> foi solicitada, e um dos próximos passos é se preparar para ela. A mentoria é um espaço para tirar dúvidas, pedir conselhos e conhecer de perto a trajetória do mentor.
             </p>
 
             <div style="background: #f8f8f8; border-radius: 12px; padding: 20px; margin: 24px 0;">
                 <p style="color: #6a6a6a; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 8px 0;">Mentor</p>
-                <p style="color: #1a1a1a; font-weight: 600; margin: 0 0 4px 0; font-size: 16px;">{mentor_name}</p>
-                <p style="color: #4a4a4a; margin: 0;">{mentor_company}</p>
+                <p style="color: #1a1a1a; font-weight: 600; margin: 0 0 4px 0; font-size: 16px;">{safe_mentor}</p>
+                {company_html}
             </div>
 
-            <div style="background: #f8f8f8; border-radius: 12px; padding: 20px; margin: 24px 0;">
-                <p style="color: #6a6a6a; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 12px 0;">Sua mensagem</p>
-                <p style="color: #1a1a1a; line-height: 1.7; margin: 0; white-space: pre-line;">{message}</p>
-            </div>
+            <p style="color: #4a4a4a; line-height: 1.6; margin: 0 0 28px 0;">
+                Você tem liberdade para usar esse tempo como achar melhor. Mas quem chega com um norte aproveita muito mais, então separamos algumas dicas:
+            </p>
 
-            <div style="background: linear-gradient(135deg, rgba(255,107,53,0.1) 0%, rgba(155,93,229,0.1) 100%); border-radius: 12px; padding: 16px; margin: 24px 0;">
-                <p style="color: #4a4a4a; font-size: 14px; margin: 0; line-height: 1.6;">
-                    <strong>Dica:</strong> Fique atento ao seu email! O mentor responderá diretamente para <strong>{student_email}</strong>.
+            <h3 style="color: #1a1a1a; margin: 0 0 4px 0; font-size: 18px;">Antes da mentoria</h3>
+            <div style="width: 48px; height: 4px; background: linear-gradient(135deg, #FF6B35 0%, #9B5DE5 100%); border-radius: 2px; margin: 0 0 16px 0;"></div>
+            {steps_html}
+
+            <h3 style="color: #1a1a1a; margin: 32px 0 4px 0; font-size: 18px;">Sugestões de temas para conversar</h3>
+            <div style="width: 48px; height: 4px; background: linear-gradient(135deg, #FF6B35 0%, #9B5DE5 100%); border-radius: 2px; margin: 0 0 16px 0;"></div>
+            {topics_html}
+
+            <h3 style="color: #1a1a1a; margin: 32px 0 4px 0; font-size: 18px;">Perguntas de exemplo</h3>
+            <div style="width: 48px; height: 4px; background: linear-gradient(135deg, #FF6B35 0%, #9B5DE5 100%); border-radius: 2px; margin: 0 0 16px 0;"></div>
+            <div style="background: linear-gradient(135deg, rgba(255,107,53,0.1) 0%, rgba(155,93,229,0.1) 100%); border-radius: 12px; padding: 20px;">
+                <p style="color: #4a4a4a; font-size: 14px; line-height: 1.6; margin: 0 0 14px 0;">
+                    Separamos alguns exemplos de perguntas para te inspirar: fique à vontade para criar suas próprias perguntas sobre o que fizer mais sentido para você.
                 </p>
+                {questions_html}
             </div>
+
+            <div style="text-align: center; margin: 32px 0;">
+                <a href="{app_url}" style="display: inline-block; background: #FF6B35; background: linear-gradient(135deg, #FF6B35 0%, #9B5DE5 100%); color: white; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-weight: 600; font-size: 16px;">
+                    Acessar o Centro de Carreiras
+                </a>
+            </div>
+
+            <p style="color: #4a4a4a; line-height: 1.6; margin: 0 0 20px 0;">
+                Esperamos que você tenha uma ótima experiência!
+            </p>
+            <p style="color: #4a4a4a; line-height: 1.6; margin: 0;">
+                Atenciosamente,<br>
+                <strong style="color: #1a1a1a;">Equipe do Centro de Carreiras</strong><br>
+                Fundo Patrimonial Patronos
+            </p>
         </div>
 
         <div style="text-align: center; padding: 24px 0;">

@@ -157,7 +157,6 @@ async def create_session(
                 student_email=current_user.email,
                 mentor_name=session_data.mentor_name,
                 mentor_company=session_data.mentor_company,
-                message=message,
             )
 
             # Track student email result
